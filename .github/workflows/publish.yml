@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04   # pinned; ubuntu-latest moves to 26.04 from 2026-10-19
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -35,5 +35,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public
+      # deploy-pages sometimes queries for the artifact before GitHub's API lists it
+      # ("Found 0 artifact(s)" right after a successful upload), so retry once.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
